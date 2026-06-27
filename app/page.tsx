@@ -1,65 +1,75 @@
-import Image from "next/image";
+import { getPosts } from "@/lib/api";
+import { Post } from "@/types";
+import Navbar from "@/components/Navbar";
+import Hero from "@/components/Hero";
+import FeaturedPost from "@/components/FeaturedPost";
+import BlogGrid from "@/components/BlogGrid";
+import Newsletter from "@/components/Newsletter";
+import Footer from "@/components/Footer";
 
-export default function Home() {
+export const revalidate = 60; // Revalidate cache every 60 seconds (ISR)
+
+export default async function Home() {
+  let posts: Post[] = [];
+  let errorMsg = "";
+
+  try {
+    posts = await getPosts();
+  } catch (error) {
+    console.error("Failed to load posts in SSR root page:", error);
+    errorMsg = error instanceof Error ? error.message : "Failed to load posts";
+  }
+
+  // Find the designated featured post, or default to the first post
+  const featuredPost = posts.find((p) => p.featured) || posts[0];
+  
+  // Filter out the featured post from the general list to avoid duplication
+  const remainingPosts = featuredPost
+    ? posts.filter((p) => p.id !== featuredPost.id)
+    : posts;
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+    <div className="flex flex-col min-h-screen">
+      {/* Top Navigation */}
+      <Navbar />
+
+      <main className="flex-1">
+        {/* Welcome Hero */}
+        <Hero />
+
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-16 pb-16">
+          {/* Featured Article Section */}
+          {featuredPost && (
+            <section className="scroll-mt-20">
+              <FeaturedPost post={featuredPost} />
+            </section>
+          )}
+
+          {/* Error fallback message (displayed gracefully below Hero if fetch fails) */}
+          {errorMsg && (
+            <div className="p-4 rounded-xl border border-yellow-200 bg-yellow-50 text-yellow-800 dark:border-yellow-900/30 dark:bg-yellow-950/20 dark:text-yellow-400 text-sm text-center">
+              ⚠️ Warning: Unable to connect to the external database proxy. Fallback local records are loaded instead.
+            </div>
+          )}
+
+          {/* Grid, Search, and Category Filtering */}
+          <section className="scroll-mt-20">
+            <div className="mb-6 flex items-center justify-between">
+              <h2 className="font-display text-2xl font-bold tracking-tight text-foreground">
+                Latest Articles
+              </h2>
+              <span className="h-px flex-1 bg-border ml-4" />
+            </div>
+            <BlogGrid initialPosts={remainingPosts} />
+          </section>
+
+          {/* Newsletter Box */}
+          <Newsletter />
         </div>
       </main>
+
+      {/* Footer Branding */}
+      <Footer />
     </div>
   );
 }
